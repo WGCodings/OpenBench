@@ -9,6 +9,11 @@
 
     <script src="{% static 'workload_utils.js' %}?{{ static_version }}"></script>
 
+    {% if llr_history %}
+        <link rel="stylesheet" href="{% static 'llr_history.css' %}?{{ static_version }}">
+        <script src="{% static 'llr_history.js' %}?{{ static_version }}" defer></script>
+    {% endif %}
+
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             populate_results({{results|safe}});
@@ -164,6 +169,30 @@
             <pre class="long-statblock" id="long-statblock">{{workload|longStatBlock|linebreaksbr}}</pre>
         {% endif %}
 
+        <!-- Crashes or illegal moves were reported, which can be acknowledged or ignored -->
+        {% if workload|test_error_state %}
+            <div class="mt-1 mb-2" style="white-space: normal;">
+                {% if workload|test_error_state == 'active' %}
+                    <span style="color: red;">This workload reported crashes or illegal moves.</span>
+                {% elif workload.ignore_all_errors %}
+                    <span style="color: var(--color-font2);">Errors are being ignored for this workload.</span>
+                {% else %}
+                    <span style="color: var(--color-font2);">Errors were acknowledged, until the next crash.</span>
+                {% endif %}
+            </div>
+
+            {% if profile.approver or profile.user.username == workload.author %}
+                <div class="anchor-container mt-1">
+                    {% if workload|test_error_state == 'active' %}
+                        <a class="anchorbutton btn-yellow" href="/{{type|lower}}/{{workload.id}}/ACKNOWLEDGE">Acknowledge Errors</a>
+                    {% endif %}
+                    {% if not workload.ignore_all_errors %}
+                        <a class="anchorbutton btn-blue" href="/{{type|lower}}/{{workload.id}}/IGNOREERRORS">Ignore All Errors</a>
+                    {% endif %}
+                </div>
+            {% endif %}
+        {% endif %}
+
         <!-- Forum to modify the Priority, Throughput, or (Tests only) Workload Size -->
         <form method="POST" action="/{{type|lower}}/{{workload.id}}/MODIFY/">
             {% csrf_token %}
@@ -234,6 +263,11 @@
                 </tbody>
             </table>
         </div>
+    {% endif %}
+
+    <!-- LLR over time, for SPRTs -->
+    {% if llr_history %}
+        {% include 'OpenBench/Blocks/llr_history.html' %}
     {% endif %}
 
     <div id="results" class="w-100 mt-3" style="float:left;">

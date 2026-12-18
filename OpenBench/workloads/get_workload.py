@@ -38,6 +38,13 @@ from django.db import transaction
 
 def get_workload(request, machine):
 
+    # Paused machines finish what they have, and are then given nothing new.
+    # Saving refreshes `updated`, keeping the idle machine listed as connected.
+    if machine.paused:
+        machine.workload = 0
+        machine.save()
+        return {}
+
     # Select a workload from the possible ones, if we can
     if not (test := select_workload(request, machine)):
         return {}

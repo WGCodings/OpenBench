@@ -14,7 +14,36 @@
 
             <tr><td class="td-label">User</td><td>{{machine.user.username}}</td></tr>
             <tr><td class="td-label">Machine Name</td><td>{{machine.info.machine_name}}</td></tr>
-            <tr><td class="td-label">Last Seen</td><td class="timestamp">{{machine.updated|date:'U'}}</td>
+            <tr><td class="td-label">Last Seen</td><td class="timestamp">{{machine.updated|date:'U'}}</td></tr>
+            <tr>
+                <td class="td-label">Status</td>
+                <td>
+                    {% if machine.paused %}
+                        <span style="color: #EFF891;">Paused</span> (finishing its current workload, then idle)
+                    {% elif machine.workload %}
+                        Working on <a href="{{machine.workload|workload_url}}">{{machine.workload|workload_pretty_name}}</a>
+                    {% else %}
+                        Idle
+                    {% endif %}
+                </td>
+            </tr>
+            <tr>
+                <td class="td-label">Control</td>
+                <td>
+                    {% if can_edit %}
+                        <form method="POST" action="/machines/{{machine.id}}/{% if machine.paused %}resume{% else %}pause{% endif %}/">
+                            {% csrf_token %}
+                            {% if machine.paused %}
+                                <input class="anchorbutton btn-preset" type="submit" value="Resume" style="width: 8rem;">
+                            {% else %}
+                                <input class="anchorbutton btn-yellow" type="submit" value="Pause" style="width: 8rem;">
+                            {% endif %}
+                        </form>
+                    {% else %}
+                        Only the owner, or an approver, can pause a machine
+                    {% endif %}
+                </td>
+            </tr>
             <tr><td class="td-label"></td><td><br></td></tr>
 
             <tr><td class="td-label">Client Version</td><td>{{machine.info.client_ver}}</td></tr>
@@ -42,6 +71,28 @@
             {% endif %}
 
         </table>
+
+        <!-- The ten most recent workloads this session has contributed to -->
+        {% if results %}
+            <table class="stripes wrappable mt-3" style="width: 100%;">
+                <tr class="table-header">
+                    <th>Workload</th>
+                    <th>Updated</th>
+                    <th>Games</th>
+                    <th>Crashes</th>
+                    <th>Time</th>
+                </tr>
+                {% for result in results %}
+                    <tr>
+                        <td><a href="{{result.test|workload_url}}">{{result.test|workload_pretty_name}}</a></td>
+                        <td class="timestamp">{{result.updated|date:'U'}}</td>
+                        <td class="numeric">{{result.games}}</td>
+                        <td class="numeric">{{result.crashes}}</td>
+                        <td class="numeric">{{result.timeloss}}</td>
+                    </tr>
+                {% endfor %}
+            </table>
+        {% endif %}
 
     </div>
 

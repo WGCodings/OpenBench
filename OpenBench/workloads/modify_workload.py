@@ -35,6 +35,7 @@ def modify_workload(request, id, action=None):
         'APPROVE' : approve_workload, 'RESTART' : restart_workload,
         'STOP'    : stop_workload,    'DELETE'  : delete_workload,
         'RESTORE' : restore_workload, 'MODIFY'  : tweak_workload,
+        'ACKNOWLEDGE' : acknowledge_errors, 'IGNOREERRORS' : ignore_errors,
     }
 
     # Make sure the requested Action is a known one
@@ -85,6 +86,17 @@ def delete_workload(request, profile, workload):
 def restore_workload(request, profile, workload):
     workload.deleted = False
     return 'Workload was Restored!'
+
+def acknowledge_errors(request, profile, workload):
+    # Hides the error marker, until the workload reports another crash or illegal move
+    workload.errors_acknowledged = True
+    return 'Errors were Acknowledged!'
+
+def ignore_errors(request, profile, workload):
+    # Hides the error marker for good, for workloads that are known to crash
+    workload.errors_acknowledged = True
+    workload.ignore_all_errors   = True
+    return 'Errors will be Ignored!'
 
 def tweak_workload(request, profile, workload):
 

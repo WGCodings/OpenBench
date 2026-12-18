@@ -1,0 +1,51 @@
+{% extends "OpenBench/base.html" %}
+
+{% load static %}
+
+{% block title %}Elo Progress{% endblock %}
+
+{% block scripts %}
+    <link rel="stylesheet" href="{% static 'elo.css' %}?{{ static_version }}">
+    <script src="{% static 'elo_chart.js' %}?{{ static_version }}" defer></script>
+{% endblock %}
+
+{% block content %}
+
+    <style>
+        #content { max-width: 100%; }
+    </style>
+
+    {{ elo_data|json_script:'elo-data' }}
+
+    <div id="elo-page">
+
+        <div id="elo-controls" class="elo-controls">
+            <label>Engine <select id="elo-engine"></select></label>
+            <label>Time control <select id="elo-tc"></select></label>
+            <label><input type="checkbox" id="elo-show-regression" checked> Include non-regression tests</label>
+            <label><input type="checkbox" id="elo-show-anchors" checked> Show progression anchors</label>
+        </div>
+
+        <div id="elo-chart-wrap">
+            <svg id="elo-chart" role="img" aria-label="Elo gained over time"></svg>
+            <div id="elo-tooltip" hidden></div>
+        </div>
+
+        <div id="elo-legend" class="elo-legend"></div>
+
+        <p id="elo-empty" class="elo-note" hidden>
+            No passed SPRTs yet for this selection.
+        </p>
+
+        <p class="elo-note">
+            Left axis: the Elo measured by each passed SPRT. Right axis: the running total, with its
+            95% error bars combined as the square root of the summed squares. Fixed-game progression
+            tests are drawn as diamonds, starting from the running total at their base version when that
+            version was a passed test, and at zero otherwise.
+            SPRTs stop when they look good, so individual gains, and therefore the total, read a little
+            high. The progression anchors are the unbiased check.
+        </p>
+
+    </div>
+
+{% endblock %}

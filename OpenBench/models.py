@@ -19,6 +19,7 @@
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
 from django.db.models import CharField, IntegerField, BigIntegerField, BooleanField, FloatField
+import django.db.models
 from django.db.models import JSONField, ForeignKey, DateTimeField, OneToOneField
 from django.db.models import CASCADE, PROTECT, Model, TextChoices
 from django.contrib.auth.models import User
@@ -57,6 +58,7 @@ class Machine(Model):
     secret    = CharField(max_length=64, default='None')
     info      = JSONField()
     workload  = IntegerField(default=0)
+    paused    = BooleanField(default=False) # No new workloads while True
 
     def __str__(self):
         return '[%d] %s' % (self.id, self.user.username)
@@ -172,6 +174,10 @@ class Test(Model):
     approved    = BooleanField(default=False)
     error       = BooleanField(default=False)
 
+    # Crashes and illegal moves can be acknowledged, or ignored for good
+    errors_acknowledged = BooleanField(default=False)
+    ignore_all_errors   = BooleanField(default=False)
+
     # Datetime house keeping for meta data
     creation    = DateTimeField(auto_now_add=True)
     updated     = DateTimeField(auto_now=True)
@@ -193,6 +199,25 @@ class Test(Model):
 
     def workload_type_str(self):
         return {'SPSA' : 'tune', 'DATAGEN' : 'datagen'}.get(self.test_mode, 'test')
+
+    def error_state(self):
+        # '' for no errors, 'active' for ones needing attention, else 'acknowledged'
+        if not self.error: return ''
+        if self.errors_acknowledged or self.ignore_all_errors: return 'acknowledged'
+        return 'active'
+
+class LLRSample(Model):
+
+    # Sparse history of an SPRT's LLR, for the LLR chart on the test page.
+    # Sampling is geometric (see OpenBench/llr_history.py) so this stays small.
+
+    test  = ForeignKey('Test', CASCADE, related_name='llr_samples')
+    games = IntegerField()
+    llr   = FloatField()
+
+    class Meta:
+        indexes  = [django.db.models.Index(fields=['test', 'games'], name='llrsample_test_games_idx')]
+        ordering = ['games']
 
 class LogEvent(Model):
 

@@ -41,6 +41,7 @@ from OpenSite.settings import MEDIA_ROOT, PROJECT_PATH
 from OpenBench.config import OPENBENCH_CONFIG
 from OpenBench.models import *
 from OpenBench.stats import TrinomialSPRT, PentanomialSPRT
+from OpenBench.llr_history import record_llr_sample
 
 
 import OpenBench.views
@@ -409,6 +410,10 @@ def update_test(request, machine):
         # Consider only Crashes or Illegal moves as real errors
         test.error = bool(test.error or crashes or illegals)
 
+        # New crashes or illegal moves bring back an acknowledged error
+        if crashes or illegals:
+            test.errors_acknowledged = False
+
         if test.test_mode == 'SPRT':
 
             # Compute a new LLR for the updated results ( Penta )
@@ -451,6 +456,9 @@ def update_test(request, machine):
             test.passed = test.finished = test.games >= test.max_games
 
         test.save()
+
+        # Sample the LLR for the chart on the test page
+        record_llr_sample(test)
 
         # Update Result object; No risk from concurrent access
         Result.objects.filter(id=result_id).update(

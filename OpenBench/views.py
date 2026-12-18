@@ -657,18 +657,69 @@ def events_errors(request, page=1):
     data = { 'events' : events[start:end], 'paging' : paging };
     return render(request, 'errors.html', data)
 
-def machines(request, pk=None):
+def machines(request, pk=None, action=None):
 
     if pk == None:
-        data = { 'machines' : OpenBench.utils.getRecentMachines() }
+        data = { 'machines' : OpenBench.utils.getRecentMachines().select_related('user') }
         return render(request, 'machines.html', data)
 
-    try:
-        data = { 'machine' : OpenBench.models.Machine.objects.get(id=int(pk)) }
-        return render(request, 'machine.html', data)
-
-    except:
+    if not (machine := OpenBench.models.Machine.objects.filter(id=int(pk)).select_related('user').first()):
         return redirect(request, '/machines/', error='Machine does not exist')
+
+    if action != None:
+        return machine_action(request, machine, action)
+
+    data = {
+        'machine'  : machine,
+        'results'  : Result.objects.filter(machine=machine).select_related('test__dev').order_by('-updated')[:10],
+        'can_edit' : can_manage_machine(request, machine),
+    }
+
+    return render(request, 'machine.html', data)
+
+def can_manage_machine(request, machine):
+
+    # Owners may pause their own machines, and approvers may pause any machine
+    if not request.user.is_authenticated:
+        return False
+
+    if request.user.is_superuser or machine.user_id == request.user.id:
+        return True
+
+    profile = Profile.objects.filter(user=request.user).first()
+    return bool(profile and profile.approver)
+
+def machine_action(request, machine, action):
+
+    url = '/machines/%d/' % (machine.id)
+
+    if request.method != 'POST':
+        return redirect(request, url, error='Machine actions must be submitted from the machine page')
+
+    if not can_manage_machine(request, machine):
+        return redirect(request, url, error='You cannot manage this machine')
+
+    if action == 'pause':
+        machine.paused = True
+        message = 'Machine will not be given new work once its current workload ends'
+
+    elif action == 'resume':
+        machine.paused = False
+        message = 'Machine can be given new work again'
+
+    else:
+        return redirect(request, url, error='Unknown machine action')
+
+    # Only touch the one column, so a worker's own save() cannot be raced into losing it
+    Machine.objects.filter(id=machine.id).update(paused=machine.paused)
+    return redirect(request, url, status=message)
+
+def elo_progress(request):
+
+    from OpenBench.elo_progress import elo_progress_data
+
+    data = { 'elo_data' : elo_progress_data() }
+    return render(request, 'elo.html', data)
 
 
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #

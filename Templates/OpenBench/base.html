@@ -12,13 +12,14 @@
         <link rel="stylesheet" href="{% static 'base.css' %}?{{ static_version }}">
         <link rel="stylesheet" href="{% static 'form.css' %}?{{ static_version }}">
         <link rel="stylesheet" href="{% static 'paging.css' %}?{{ static_version }}">
+        <link rel="stylesheet" href="{% static 'pea.css' %}?{{ static_version }}">
 
         <link href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.2.0/css/all.min.css' rel='stylesheet'>
 
         <link rel="preconnect" href="https://fonts.gstatic.com">
         <link href="https://fonts.googleapis.com/css2?family=Courier+Prime&display=swap" rel="stylesheet">
 
-        <title>{% block title %}OpenBench{% endblock %}</title>
+        <title>{% block title %}PeaOB{% endblock %}</title>
 
         {% block scripts %}
         {% endblock %}
@@ -111,6 +112,7 @@
                 <li><a href="/index"><i class="fa-solid fa-house fa-fw"></i> Index</a></li>
                 <li><a href="/greens"><i class="fa-solid fa-heart fa-fw"></i> Greens</a></li>
                 <li><a href="/elo-progression/"><i class="fa-solid fa-chart-line fa-fw"></i> Elo progression</a></li>
+                <li><a href="/elo"><i class="fa-solid fa-chart-line fa-fw"></i> Elo gains</a></li>
                 <li><a href="/search"><i class="fa-solid fa-magnifying-glass fa-fw"></i> Search</a></li>
             </ul>
 
@@ -163,7 +165,7 @@
                         <i class="fa-solid fa-bars fa-fw"></i>
                     </button>
                     <h2>
-                        <a class="site-title" href="/">OpenBench&nbsp;Testing&nbsp;Framework</a>
+                        <a class="site-title" href="/"><img class="site-logo" src="{% static 'logo.svg' %}?{{ static_version }}" alt="">PeaOB&nbsp;Testing&nbsp;Framework</a>
                     </h2>
                 </div>
 

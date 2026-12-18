@@ -32,6 +32,7 @@ from django.db.models import BooleanField, ExpressionWrapper, F, Q
 from django.utils import timezone
 
 import OpenBench.stats
+from OpenBench.llr_history import llr_history
 from OpenBench.models import *
 
 
@@ -172,6 +173,8 @@ def view_workload(request, workload, workload_type):
     if workload_type == 'TEST':
         data['type']= workload_type
         data['dev_text'] = 'Dev'
+        if workload.test_mode == 'SPRT':
+            data['llr_history'] = llr_history(workload)
 
     if workload_type == 'TUNE':
         data['type'] = workload_type
@@ -220,4 +223,4 @@ def fetch_results(workload, force):
 
     results = [{ **result, 'updated' : result['updated'].timestamp() } for result in qs]
 
-    return False, results
+    return False, results

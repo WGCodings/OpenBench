@@ -1,0 +1,106 @@
+/*
+ * Pea theme. Loaded after style.css, and only recolours it. Delete the
+ * <link> to pea.css in base.html to get the stock OpenBench look back.
+ */
+
+body {
+    --color1: #121A12;
+    --color2: #1A261A;
+    --color3: #2A3C29;
+
+    --color-font1: #E9F2DC;
+    --color-font2: #9CB08F;
+    --color-font3: #8CD64B;
+
+    /* Elo graph, and the LLR graph */
+    --elo-gain       : #8CD64B;
+    --elo-regression : #60F0FF;
+    --elo-total      : #F2D95C;
+    --elo-anchor     : #FF9F5A;
+    --llr-accept     : #8CD64B;
+    --llr-reject     : #FA9696;
+    --llr-line       : #D7F0A2;
+
+    border-top: 4px solid #43A047;
+}
+
+a:link, a:visited, a:hover, a:active {
+    color: #A8D98A;
+}
+
+#sidebar li:hover {
+    background-color: #223220;
+}
+
+#sidebar .header::before {
+    content: "";
+    display: inline-block;
+    width: 0.55em;
+    height: 0.55em;
+    margin-right: 0.5em;
+    border-radius: 50%;
+    background-color: var(--color-font3);
+}
+
+#sidebar hr {
+    border-color: var(--color3);
+}
+
+#content .stripes th {
+    background-color: #0B110B;
+}
+
+#content .hoverable tr:nth-child(odd):hover:not(.table-header),
+#content .hoverable tr:nth-child(even):hover:not(.table-header) {
+    background-color: #223220;
+}
+
+#content .table-header th,
+#content .table-small-header th {
+    background-color: #0E160E;
+}
+
+#content td {
+    border-bottom-color: var(--color3);
+}
+
+#content .table-spacer-small th, #content .table-spacer-small tr {
+    background-color: #0E160E;
+}
+
+/* Buttons. Yellow and red keep their meaning, the rest become pod greens */
+
+#content .btn-blue    { background-color: #24402A; }
+#content .btn-start   { background-color: #2E5A35; }
+#content .btn-preset  { background-color: #2F7A3A; }
+#content .btn-blue:hover, #content .btn-start:hover { background-color: #3B7344; }
+#content .btn-preset:hover { background-color: #43A047; }
+
+#content .site-title {
+    display: inline-flex;
+    align-items: center;
+    color: var(--color-font3);
+}
+
+#content .site-logo {
+    height: 1.35em;
+    width: 1.35em;
+    margin-right: 0.45em;
+    border-radius: 22%;
+}
+
+#content .long-statblock {
+    background-color: var(--color3);
+}
+
+.page:hover, .current {
+    background-color: var(--color3);
+}
+
+#content .row input:focus, #content .row select:focus, #content .row textarea:focus {
+    box-shadow: 0 0 0 2px rgba(140, 214, 75, 0.65);
+}
+
+#content .active-highlight {
+    border-left-color: var(--color-font3);
+}

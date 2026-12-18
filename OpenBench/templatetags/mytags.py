@@ -75,7 +75,9 @@ def shortStatBlock(test):
     elif test.test_mode == 'SPRT':
         llr_line = 'LLR: %0.2f (%0.2f, %0.2f) [%0.2f, %0.2f]' % (
             test.currentllr, test.lowerllr, test.upperllr, test.elolower, test.eloupper)
-        statlines = [llr_line, tri_line, penta_line] if test.use_penta else [llr_line, tri_line]
+        lower, elo, upper = OpenBench.stats.Elo(test.results())
+        elo_line = 'Elo: %0.2f +- %0.2f (95%%)' % (round(elo, 2) + 0.0, max(upper - elo, elo - lower)) # No "-0.00"
+        statlines = [llr_line, elo_line, tri_line, penta_line] if test.use_penta else [llr_line, elo_line, tri_line]
 
     elif test.test_mode == 'GAMES':
         lower, elo, upper = OpenBench.stats.Elo(test.results())
@@ -288,6 +290,9 @@ def test_is_smp_odds(test):
 def test_is_time_odds(test):
     return test.dev_time_control != test.base_time_control
 
+def test_error_state(test):
+    return test.error_state()
+
 def test_is_fischer(test):
     return 'FRC' in test.book_name.upper() or '960' in test.book_name.upper()
 
@@ -302,6 +307,7 @@ register.filter('git_diff_text', git_diff_text)
 register.filter('test_is_smp_odds'  , test_is_smp_odds  )
 register.filter('test_is_time_odds' , test_is_time_odds )
 register.filter('test_is_fischer'   , test_is_fischer   )
+register.filter('test_error_state'  , test_error_state  )
 
 
 @register.filter

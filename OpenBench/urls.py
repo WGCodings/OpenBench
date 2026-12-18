@@ -34,6 +34,7 @@ urlpatterns = [
     django.urls.re_path(r'^user/(?P<username>[^/]+)(?:/(?P<page>\d+))?/$', OpenBench.views.user),
     django.urls.re_path(r'^greens(?:/(?P<page>\d+))?/$', OpenBench.views.greens),
     django.urls.path(r'elo-progression/', OpenBench.views.elo_progression),
+    django.urls.path(r'elo/', OpenBench.views.elo_progress),
 
     django.urls.path(r'search/', OpenBench.views.search),
 
@@ -42,7 +43,7 @@ urlpatterns = [
     django.urls.path(r'event/<int:pk>/', OpenBench.views.event),
     django.urls.re_path(r'^events(?:/(?P<page>\d+))?/$', OpenBench.views.events_actions),
     django.urls.re_path(r'^errors(?:/(?P<page>\d+))?/$', OpenBench.views.events_errors),
-    django.urls.re_path(r'^machines(?:/(?P<pk>\d+))?/$', OpenBench.views.machines),
+    django.urls.re_path(r'^machines(?:/(?P<pk>\d+)(?:/(?P<action>pause|resume))?)?/$', OpenBench.views.machines),
 
     # Links to create, view or manage Workloads (Tests, Tunes, Datagen)
     django.urls.re_path(r'^(?P<workload_type>tune|test|datagen)/new/$', OpenBench.views.new_workload),
