@@ -24,6 +24,7 @@
             <label>Time control <select id="elo-tc"></select></label>
             <label>Versus <select id="elo-base"></select></label>
             <label><input type="checkbox" id="elo-lines" checked> Connect tests</label>
+            <label><input type="checkbox" id="elo-regression" checked> Non-regression tests</label>
         </div>
 
         <div id="elo-range" class="elo-range">
@@ -37,9 +38,11 @@
             <button type="button" id="elo-range-reset">Reset</button>
         </div>
 
-        <div id="elo-chart-wrap">
-            <svg id="elo-chart" role="img" aria-label="Elo gained versus older versions"></svg>
-            <div id="elo-tooltip" hidden></div>
+        <h3 class="elo-heading">Progression tests</h3>
+
+        <div id="elo-chart-wrap" class="elo-chart-wrap">
+            <svg id="elo-chart" class="elo-svg" role="img" aria-label="Elo gained versus older versions"></svg>
+            <div id="elo-tooltip" class="elo-tooltip" hidden></div>
         </div>
 
         <div id="elo-legend" class="elo-legend"></div>
@@ -54,6 +57,26 @@
             "Versus" to compare like with like. Tests against the same reference are joined by a
             line, so you can follow how far the engine has moved beyond it. Drag the two ends of
             the slider to look at one interval in time.
+        </p>
+
+        <h3 class="elo-heading">Passed SPRTs</h3>
+
+        <div id="elo-chart2-wrap" class="elo-chart-wrap">
+            <svg id="elo-chart2" class="elo-svg" role="img" aria-label="Elo of each passed SPRT over time"></svg>
+            <div id="elo-tooltip2" class="elo-tooltip" hidden></div>
+        </div>
+
+        <div id="elo-legend2" class="elo-legend"></div>
+
+        <p id="elo-empty2" class="elo-note" hidden>
+            No passed SPRTs for this selection.
+        </p>
+
+        <p class="elo-note">
+            Every point is one passed SPRT, at the Elo it measured when it stopped. Each is measured
+            against its own base, so these are not meant to be added up; SPRTs stop as soon as they
+            look good, so single results read a little high. The engine, time control and time range
+            above apply here as well.
         </p>
 
     </div>

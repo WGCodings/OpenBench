@@ -19,27 +19,27 @@
     font-family: "Courier Prime", serif;
 }
 
-#elo-chart-wrap {
+.elo-chart-wrap {
     position: relative;
     width: 100%;
     background-color: var(--color2);
     border-radius: 8px;
 }
 
-#elo-chart { display: block; width: 100%; height: 520px; }
+.elo-svg { display: block; width: 100%; height: 520px; }
 
-#elo-chart text { font-family: "Courier Prime", monospace; font-size: 12px; fill: var(--color-font2); }
-#elo-chart .axis-left, #elo-chart .axis-title-left { fill: var(--elo-gain, #76D576); }
-#elo-chart .grid { stroke: var(--color3); stroke-width: 1; }
-#elo-chart .zero { stroke: var(--color-font2); stroke-width: 1; stroke-dasharray: 4 4; opacity: 0.6; }
-#elo-chart .series-line { fill: none; stroke-width: 1.5; opacity: 0.45; }
-#elo-chart .bar { stroke-width: 1.5; opacity: 0.6; }
-#elo-chart .dot { stroke: var(--color1); stroke-width: 1; }
-#elo-chart .hit { fill: transparent; }
-#elo-chart .hover-ring { fill: none; stroke: var(--color-font1); stroke-width: 1.5; pointer-events: none; }
-#elo-tooltip .tip-title { display: block; color: var(--color-font3); font-size: 14px; margin-bottom: 2px; }
+.elo-svg text { font-family: "Courier Prime", monospace; font-size: 12px; fill: var(--color-font2); }
+.elo-svg .axis-left, .elo-svg .axis-title-left { fill: var(--elo-gain, #76D576); }
+.elo-svg .grid { stroke: var(--color3); stroke-width: 1; }
+.elo-svg .zero { stroke: var(--color-font2); stroke-width: 1; stroke-dasharray: 4 4; opacity: 0.6; }
+.elo-svg .series-line { fill: none; stroke-width: 1.5; opacity: 0.45; }
+.elo-svg .bar { stroke-width: 1.5; opacity: 0.6; }
+.elo-svg .dot { stroke: var(--color1); stroke-width: 1; }
+.elo-svg .hit { fill: transparent; }
+.elo-svg .hover-ring { fill: none; stroke: var(--color-font1); stroke-width: 1.5; pointer-events: none; }
+.elo-tooltip .tip-title { display: block; color: var(--color-font3); font-size: 14px; margin-bottom: 2px; }
 
-#elo-tooltip {
+.elo-tooltip {
     position: absolute;
     pointer-events: none;
     z-index: 3;
@@ -124,3 +124,11 @@
     pointer-events: auto; cursor: ew-resize; width: 10px; height: 10px; border-radius: 50%;
     background-color: var(--elo-gain, #76D576); border: 2px solid var(--color1);
 }
+
+#elo-page .elo-heading {
+    margin: 1.4rem 0 0.5rem;
+    color: var(--color-font3);
+    font-size: 16px;
+    font-weight: normal;
+}
+#elo-page .elo-heading:first-of-type { margin-top: 0.4rem; }
