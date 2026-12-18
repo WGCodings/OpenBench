@@ -435,12 +435,6 @@ def build_progression_overview(request):
     }
 
 
-def elo_progression(request):
-
-    progression = build_progression_overview(request)
-    return render(request, 'elo_progression.html', { 'progression' : progression })
-
-
 def index(request, page=1):
 
     pending   = OpenBench.utils.get_pending_tests()

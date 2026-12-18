@@ -1,5 +1,5 @@
-// Elo progress chart. Left axis: Elo of each passed SPRT. Right axis: running total of those,
-// with error bars, and fixed-game "progression" tests as anchors. Pure SVG, no libraries.
+// Elo gains chart. Every point is a fixed-game progression test: the Elo of a version
+// measured against an older reference version. Pure SVG, no libraries.
 
 (() => {
 
@@ -12,119 +12,105 @@
 
     const selEngine = document.getElementById('elo-engine');
     const selTC     = document.getElementById('elo-tc');
-    const boxReg    = document.getElementById('elo-show-regression');
-    const boxAnchor = document.getElementById('elo-show-anchors');
+    const selBase   = document.getElementById('elo-base');
+    const boxLines  = document.getElementById('elo-lines');
+    const rngFrom   = document.getElementById('elo-from');
+    const rngTo     = document.getElementById('elo-to');
+    const rngFill   = document.getElementById('elo-range-fill');
+
+    const PALETTE = ['#76D576', '#60F0FF', '#FF9F5A', '#E6E27A', '#C792EA', '#FF7A9C', '#9AA9FF', '#B8E986'];
+    const DAY     = 86400;
 
     const fmt  = (x, d=2) => (x > 0 ? '+' : '') + x.toFixed(d);
+    const esc  = t => String(t).replace(/[&<>"]/g, c => ({ '&' : '&amp;', '<' : '&lt;', '>' : '&gt;', '"' : '&quot;' }[c]));
     const make = (tag, attrs={}, text) => {
         const node = document.createElementNS(NS, tag);
         for (const k in attrs) node.setAttribute(k, attrs[k]);
         if (text !== undefined) node.textContent = text;
         return node;
     };
+    const day = t => new Date(t * 1000).toLocaleDateString(undefined, { day : 'numeric', month : 'short', year : 'numeric' });
 
     // # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
     //  Controls
-    // # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
+    // # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
-    function fill_controls() {
+    // Colour per reference version, stable however the filters change
+    const colours = {};
+    [...new Set(data.map(x => x.base_name))].sort().forEach((b, i) => colours[b] = PALETTE[i % PALETTE.length]);
 
-        const counts = {};
-        data.filter(x => x.kind !== 'anchor').forEach(x => counts[x.engine] = (counts[x.engine] || 0) + 1);
-        data.forEach(x => counts[x.engine] = counts[x.engine] || 0);
+    const by_engine_tc = () => data.filter(x => x.engine === selEngine.value && (!selTC.value || x.tc === selTC.value));
 
-        const engines = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b));
-        selEngine.innerHTML = engines.map(e => `<option value="${e}">${e} (${counts[e]})</option>`).join('');
+    function fill_select(sel, options, keep) {
+        sel.innerHTML = options.map(([v, label]) => `<option value="${esc(v)}">${esc(label)}</option>`).join('');
+        if (options.some(([v]) => v === keep)) sel.value = keep;
+    }
 
-        const tcs = [...new Set(data.map(x => x.tc))].sort();
-        selTC.innerHTML = ['<option value="">All</option>'].concat(tcs.map(t => `<option value="${t}">${t}</option>`)).join('');
+    function count(rows, key) {
+        const out = {};
+        rows.forEach(x => out[x[key]] = (out[x[key]] || 0) + 1);
+        return out;
+    }
+
+    function fill_engines() {
+        const c = count(data, 'engine');
+        const engines = Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b));
+        fill_select(selEngine, engines.map(e => [e, `${e} (${c[e]})`]));
+    }
+
+    function fill_tcs() {
+        const rows = data.filter(x => x.engine === selEngine.value), c = count(rows, 'tc');
+        const tcs  = Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b));
+        fill_select(selTC, [['', `All (${rows.length})`]].concat(tcs.map(t => [t, `${t} (${c[t]})`])), selTC.value);
+    }
+
+    // The user's explicit choice of reference; until then, the most used one
+    let wanted = null;
+
+    function fill_bases() {
+        const c = count(by_engine_tc(), 'base_name');
+        const bases = Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b));
+        const keep  = wanted !== null && (wanted === '' || bases.includes(wanted)) ? wanted : (bases[0] || '');
+        fill_select(selBase, [['', 'All versions']].concat(bases.map(b => [b, `${b} (${c[b]})`])), keep);
+    }
+
+    // Time range slider, spanning every test of the engine and time control
+    let span = [0, 1];
+
+    function reset_span() {
+        const times = by_engine_tc().map(x => x.time);
+        span = times.length ? [Math.min(...times), Math.max(...times)] : [0, 1];
+        if (span[0] === span[1]) span = [span[0] - DAY, span[1] + DAY];
+        rngFrom.value = 0; rngTo.value = 1000;
+    }
+
+    const range = () => {
+        let a = +rngFrom.value, b = +rngTo.value;
+        if (a > b) [a, b] = [b, a];
+        return [span[0] + (span[1] - span[0]) * a / 1000, span[0] + (span[1] - span[0]) * b / 1000];
+    };
+
+    function update_slider_label() {
+        const [a, b] = range();
+        const lo = Math.min(+rngFrom.value, +rngTo.value), hi = Math.max(+rngFrom.value, +rngTo.value);
+        document.getElementById('elo-range-from').textContent = day(lo === 0 ? span[0] : a);
+        document.getElementById('elo-range-to').textContent   = day(hi === 1000 ? span[1] : b);
+        rngFill.style.left  = (lo / 10) + '%';
+        rngFill.style.width = ((hi - lo) / 10) + '%';
     }
 
     // # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
-    //  Data
-    // # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
-
-    function compute() {
-
-        const selected = data.filter(x => x.engine === selEngine.value && (!selTC.value || x.tc === selTC.value));
-
-        const chain = selected
-            .filter(x => x.kind === 'gain' || (x.kind === 'regression' && boxReg.checked))
-            .sort((a, b) => a.time - b.time || a.id - b.id);
-
-        let sum = 0, sq = 0;
-        chain.forEach(x => {
-            sum += x.elo; sq += x.error * x.error;
-            x.total = sum; x.total_error = Math.sqrt(sq);
-        });
-
-        const anchors = !boxAnchor.checked ? [] : selected.filter(x => x.kind === 'anchor').map(a => {
-
-            // Where the running total stood at the anchor's base. Either the latest passed
-            // test that produced that version, or, when the chain was built on top of it,
-            // the point just before the first test that used it as a base
-            let base  = chain.filter(x => x.dev === a.base && x.time <= a.time).pop();
-            let start = base ? base.total : null;
-
-            if (!base) {
-                const first = chain.find(x => x.base === a.base && x.time <= a.time);
-                if (first) { base = first; start = first.total - first.elo; }
-            }
-
-            const dev = chain.filter(x => x.dev === a.dev && x.time <= a.time).pop();
-
-            return {
-                ...a,
-                base_point : base,
-                floating   : start === null,
-                y          : (start === null ? 0 : start) + a.elo,
-                predicted  : start !== null && dev ? dev.total - start : null,
-            };
-        });
-
-        return { chain, anchors };
-    }
-
+    //  Helpers
     // # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
-    //  Scales
-    // # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
-    function nice_step(span, target) {
-        const raw = span / target, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
-        return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * mag;
+    function nice_ticks(lo, hi, want) {
+        const raw  = (hi - lo) / want;
+        const mag  = Math.pow(10, Math.floor(Math.log10(raw)));
+        const step = [1, 2, 5, 10].map(m => m * mag).find(s => s >= raw);
+        const out  = [];
+        for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(Math.abs(v) < 1e-9 ? 0 : v);
+        return out;
     }
-
-    function ticks(min, max, target=6) {
-        const step = nice_step(max - min, target), out = [];
-        for (let v = Math.ceil(min / step - 1e-9) * step; v <= max + 1e-9; v += step)
-            out.push(Math.abs(v) < step * 1e-9 ? 0 : v);
-        return { values : out, step };
-    }
-
-    // Both axes include zero, and are stretched so that their zeros line up
-    function align_zero(a, b) {
-        for (const r of [a, b]) { r.min = Math.min(r.min, 0); r.max = Math.max(r.max, 0); if (r.max - r.min < 1e-6) r.max = r.min + 1; }
-        const fa = -a.min / (a.max - a.min), fb = -b.min / (b.max - b.min), f = Math.max(fa, fb);
-        for (const r of [a, b]) if (f > 0 && f < 1 && r.max > 0) r.min = Math.min(r.min, -f / (1 - f) * r.max);
-        // A range that is all negative cannot hold a zero fraction; the other range then leads
-        for (const r of [a, b]) if (r.max <= 0) r.max = Math.max(1e-6, -r.min * f / (1 - f || 1));
-    }
-
-    const DAY = 86400;
-    function time_ticks(min, max, width) {
-        const steps = [1, 2, 7, 14, 30, 61, 91, 182, 365, 730].map(d => d * DAY);
-        const want  = Math.max(2, Math.floor(width / 110));
-        const step  = steps.find(s => (max - min) / s <= want) || steps[steps.length - 1];
-        const out   = [];
-        for (let t = Math.ceil(min / step) * step; t <= max; t += step) out.push(t);
-        return { values : out, long : (max - min) > 300 * DAY };
-    }
-
-    // # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
-    //  Drawing
-    // # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
-
-    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&' : '&amp;', '<' : '&lt;', '>' : '&gt;', '"' : '&quot;' }[c]));
 
     function show_tip(text, px, py) {
         const [title, ...rest] = text.split('\n');
@@ -135,111 +121,83 @@
         tip.style.top  = Math.max(4, py - th - 10) + 'px';
     }
 
-    function test_text(x) {
-        const lines = [
-            `${x.name}  (#${x.id})`,
-            `vs ${x.base_name}`,
-            `${x.kind === 'anchor' ? 'Measured' : 'Elo'}: ${fmt(x.elo)} +- ${x.error.toFixed(2)}  (95%)`,
-            `Games: ${x.games.toLocaleString()}   TC: ${x.tc}`,
-        ];
-        if (x.kind !== 'anchor') lines.push(`SPRT bounds: [${x.bounds[0]}, ${x.bounds[1]}]`);
-        if (x.total !== undefined) lines.push(`Running total: ${fmt(x.total)} +- ${x.total_error.toFixed(2)}`);
-        return lines.join('\n');
-    }
+    const test_text = x => [
+        `${x.name}  (#${x.id})`,
+        `vs ${x.base_name}`,
+        `Elo: ${fmt(x.elo)} +- ${x.error.toFixed(2)}  (95%)`,
+        `Games: ${x.games.toLocaleString()}   TC: ${x.tc}`,
+        day(x.time),
+    ].join('\n');
 
-    function anchor_text(a) {
-        const lines = [
-            `Progression test #${a.id}`,
-            `${a.name}  vs  ${a.base_name}`,
-            `Measured: ${fmt(a.elo)} +- ${a.error.toFixed(2)}  (95%, ${a.games.toLocaleString()} games)`,
-        ];
-        if (a.floating) lines.push('Base was not a passed SPRT, so this is drawn from zero');
-        else if (a.predicted !== null) lines.push(`SPRT gains over the same span: ${fmt(a.predicted)}`);
-        return lines.join('\n');
-    }
+    // # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
+    //  Drawing
+    // # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
     function draw() {
 
-        const { chain, anchors } = compute();
-        const empty = document.getElementById('elo-empty');
-        empty.hidden = chain.length > 0;
+        const [t0, t1] = range();
+        const rows = by_engine_tc().filter(x => (!selBase.value || x.base_name === selBase.value) && x.time >= t0 && x.time <= t1);
+
+        update_slider_label();
+        document.getElementById('elo-empty').hidden = rows.length > 0;
 
         const width = Math.max(320, wrap.clientWidth), height = 520;
-        const m = { l : 58, r : 62, t : 16, b : 44 };
+        const m = { l : 58, r : 34, t : 16, b : 44 };
         svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
         svg.replaceChildren();
         tip.hidden = true;
-
-        if (!chain.length && !anchors.length) return;
+        document.getElementById('elo-legend').innerHTML = '';
+        if (!rows.length) return;
 
         // Domains
-        const all_t = chain.map(x => x.time).concat(anchors.map(x => x.time));
-        let t0 = Math.min(...all_t), t1 = Math.max(...all_t);
-        if (t1 - t0 < DAY) { t0 -= DAY; t1 += DAY; }
-        const pad = (t1 - t0) * 0.03; t0 -= pad; t1 += pad;
+        let xmin = Math.min(...rows.map(x => x.time)), xmax = Math.max(...rows.map(x => x.time));
+        if (xmin === xmax) { xmin -= DAY; xmax += DAY; }
+        const xpad = (xmax - xmin) * 0.03; xmin -= xpad; xmax += xpad;
 
-        const left  = { min : Math.min(0, ...chain.map(x => x.elo)), max : Math.max(0, ...chain.map(x => x.elo)) };
-        const right = { min : Math.min(0, ...chain.map(x => x.total - x.total_error), ...anchors.map(x => x.y - x.error)),
-                        max : Math.max(0, ...chain.map(x => x.total + x.total_error), ...anchors.map(x => x.y + x.error)) };
+        let ymin = Math.min(0, ...rows.map(x => x.elo - x.error)), ymax = Math.max(0, ...rows.map(x => x.elo + x.error));
+        const ypad = (ymax - ymin) * 0.06 || 1; ymin -= ypad; ymax += ypad;
 
-        for (const r of [left, right]) { const p = (r.max - r.min) * 0.08 || 0.5; r.max += p; if (r.min < 0) r.min -= p; }
-        align_zero(left, right);
+        const X = t => m.l + (t - xmin) / (xmax - xmin) * (width - m.l - m.r);
+        const Y = v => height - m.b - (v - ymin) / (ymax - ymin) * (height - m.t - m.b);
 
-        const X  = t => m.l + (width - m.l - m.r) * (t - t0) / (t1 - t0);
-        const YL = v => m.t + (height - m.t - m.b) * (left.max  - v) / (left.max  - left.min);
-        const YR = v => m.t + (height - m.t - m.b) * (right.max - v) / (right.max - right.min);
-
-        // Grid, and the left axis, which sets the gridlines
-        const lt = ticks(left.min, left.max), rt = ticks(right.min, right.max);
-
-        lt.values.forEach(v => {
-            svg.append(make('line', { class : v === 0 ? 'zero' : 'grid', x1 : m.l, x2 : width - m.r, y1 : YL(v), y2 : YL(v) }));
+        // Grid and left axis
+        nice_ticks(ymin, ymax, 8).forEach(v => {
+            svg.append(make('line', { class : v === 0 ? 'zero' : 'grid', x1 : m.l, x2 : width - m.r, y1 : Y(v), y2 : Y(v) }));
+            svg.append(make('text', { class : 'axis-left', x : m.l - 8, y : Y(v) + 4, 'text-anchor' : 'end' }, v === 0 ? '0' : fmt(v, v % 1 ? 1 : 0)));
         });
-
-        const gl = make('g', { class : 'axis-left' }), gr = make('g', { class : 'axis-right' });
-        lt.values.forEach(v => gl.append(make('text', { x : m.l - 8, y : YL(v) + 4, 'text-anchor' : 'end' }, fmt(v, lt.step < 1 ? 1 : 0).replace(/^\+(?=0$)/, ''))));
-        rt.values.forEach(v => gr.append(make('text', { x : width - m.r + 8, y : YR(v) + 4, 'text-anchor' : 'start' }, fmt(v, rt.step < 1 ? 1 : 0).replace(/^\+(?=0$)/, ''))));
-        svg.append(gl, gr);
-
-        svg.append(make('text', { class : 'axis-title-left',  x : 14, y : m.t + (height - m.t - m.b) / 2, transform : `rotate(-90 14 ${m.t + (height - m.t - m.b) / 2})`, 'text-anchor' : 'middle' }, 'Elo per test'));
-        svg.append(make('text', { class : 'axis-title-right', x : width - 12, y : m.t + (height - m.t - m.b) / 2, transform : `rotate(90 ${width - 12} ${m.t + (height - m.t - m.b) / 2})`, 'text-anchor' : 'middle' }, 'Running total (Elo)'));
+        const mid = m.t + (height - m.t - m.b) / 2;
+        svg.append(make('text', { class : 'axis-title-left', x : 14, y : mid, transform : `rotate(-90 14 ${mid})`, 'text-anchor' : 'middle' }, 'Elo versus reference version'));
 
         // Time axis
-        const tt = time_ticks(t0, t1, width - m.l - m.r);
-        tt.values.forEach(t => {
-            const label = new Date(t * 1000).toLocaleDateString(undefined, tt.long ? { month : 'short', year : '2-digit' } : { month : 'short', day : 'numeric' });
+        const long = (xmax - xmin) > 300 * DAY;
+        for (let i = 0; i <= 6; i++) {
+            const t = xmin + (xmax - xmin) * i / 6;
+            const label = new Date(t * 1000).toLocaleDateString(undefined, long ? { month : 'short', year : '2-digit' } : { day : 'numeric', month : 'short' });
             svg.append(make('line', { class : 'grid', x1 : X(t), x2 : X(t), y1 : height - m.b, y2 : height - m.b + 5 }));
             svg.append(make('text', { x : X(t), y : height - m.b + 20, 'text-anchor' : 'middle' }, label));
-        });
-
-        // Running total: line, then error bars on top
-        if (chain.length) {
-            svg.append(make('polyline', { class : 'total-line', points : chain.map(x => `${X(x.time)},${YR(x.total)}`).join(' ') }));
-            chain.forEach(x => {
-                const px = X(x.time);
-                svg.append(make('line', { class : 'total-bar', x1 : px, x2 : px, y1 : YR(x.total - x.total_error), y2 : YR(x.total + x.total_error) }));
-                svg.append(make('line', { class : 'total-bar', x1 : px - 3, x2 : px + 3, y1 : YR(x.total - x.total_error), y2 : YR(x.total - x.total_error) }));
-                svg.append(make('line', { class : 'total-bar', x1 : px - 3, x2 : px + 3, y1 : YR(x.total + x.total_error), y2 : YR(x.total + x.total_error) }));
-            });
         }
 
-        // Anchors
-        anchors.forEach(a => {
-            const px = X(a.time), py = YR(a.y);
-            if (a.base_point)
-                svg.append(make('line', { class : 'anchor-link', x1 : X(a.base_point.time), y1 : YR(a.y - a.elo), x2 : px, y2 : py }));
-            svg.append(make('line', { class : 'anchor-bar', x1 : px, x2 : px, y1 : YR(a.y - a.error), y2 : YR(a.y + a.error) }));
-            svg.append(make('path', { class : 'anchor' + (a.floating ? ' floating' : ''), d : `M${px} ${py - 7}L${px + 7} ${py}L${px} ${py + 7}L${px - 7} ${py}Z` }));
-        });
+        // One series per reference version
+        const groups = {};
+        rows.forEach(x => (groups[x.base_name] = groups[x.base_name] || []).push(x));
+        const bases = Object.keys(groups).sort();
 
-        // Per test Elo
-        chain.forEach(x => svg.append(make('circle', { class : x.kind === 'gain' ? 'dot-gain' : 'dot-regression', cx : X(x.time), cy : YL(x.elo), r : 4.5 })));
+        if (boxLines.checked)
+            bases.forEach(b => {
+                if (groups[b].length > 1)
+                    svg.append(make('polyline', { class : 'series-line', stroke : colours[b], points : groups[b].map(x => `${X(x.time)},${Y(x.elo)}`).join(' ') }));
+            });
+
+        rows.forEach(x => {
+            const px = X(x.time), c = colours[x.base_name];
+            svg.append(make('line', { class : 'bar', stroke : c, x1 : px, x2 : px, y1 : Y(x.elo - x.error), y2 : Y(x.elo + x.error) }));
+            svg.append(make('line', { class : 'bar', stroke : c, x1 : px - 3, x2 : px + 3, y1 : Y(x.elo - x.error), y2 : Y(x.elo - x.error) }));
+            svg.append(make('line', { class : 'bar', stroke : c, x1 : px - 3, x2 : px + 3, y1 : Y(x.elo + x.error), y2 : Y(x.elo + x.error) }));
+        });
+        rows.forEach(x => svg.append(make('circle', { class : 'dot', fill : colours[x.base_name], cx : X(x.time), cy : Y(x.elo), r : 5 })));
 
         // Hover: nearest point within a few pixels, anywhere on the chart
-        const targets = [];
-        chain.forEach(x => { targets.push({ px : X(x.time), py : YL(x.elo), text : test_text(x), url : x.url }); targets.push({ px : X(x.time), py : YR(x.total), text : test_text(x), url : x.url }); });
-        anchors.forEach(a => targets.push({ px : X(a.time), py : YR(a.y), text : anchor_text(a), url : a.url }));
-
+        const targets = rows.map(x => ({ px : X(x.time), py : Y(x.elo), text : test_text(x), url : x.url }));
         const ring = make('circle', { class : 'hover-ring', r : 9, cx : -99, cy : -99 });
         svg.append(ring);
 
@@ -249,7 +207,7 @@
         overlay.addEventListener('mousemove', ev => {
             const box = svg.getBoundingClientRect(), k = width / box.width;
             const mx = (ev.clientX - box.left) * k, my = (ev.clientY - box.top) * k;
-            let best = null, bd = 18 * 18;
+            let best = null, bd = 20 * 20;
             targets.forEach(t => { const d = (t.px - mx) ** 2 + (t.py - my) ** 2; if (d < bd) { bd = d; best = t; } });
             if (!best) return leave();
             current = best;
@@ -262,18 +220,21 @@
         svg.append(overlay);
 
         // Legend
-        document.getElementById('elo-legend').innerHTML = [
-            ['var(--elo-gain, #76D576)', 'Passed SPRT (gain)'],
-            boxReg.checked ? ['var(--elo-regression, #60F0FF)', 'Passed non-regression'] : null,
-            ['var(--elo-total, #E6E27A)', 'Running total, 95% error bars'],
-            boxAnchor.checked ? ['var(--elo-anchor, #FF9F5A)', 'Progression test (fixed games)'] : null,
-        ].filter(Boolean).map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('');
+        document.getElementById('elo-legend').innerHTML = bases
+            .map(b => `<span><i style="background:${colours[b]}"></i>vs ${esc(b)} (${groups[b].length})</span>`).join('');
     }
 
     // # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
-    fill_controls();
-    [selEngine, selTC, boxReg, boxAnchor].forEach(el => el.addEventListener('change', draw));
+    fill_engines(); fill_tcs(); fill_bases(); reset_span();
+
+    selEngine.addEventListener('change', () => { fill_tcs(); fill_bases(); reset_span(); draw(); });
+    selTC.addEventListener('change',     () => { fill_bases(); reset_span(); draw(); });
+    selBase.addEventListener('change', () => { wanted = selBase.value; draw(); });
+    boxLines.addEventListener('change', draw);
+    rngFrom.addEventListener('input', draw);
+    rngTo.addEventListener('input', draw);
+    document.getElementById('elo-range-reset').addEventListener('click', () => { rngFrom.value = 0; rngTo.value = 1000; draw(); });
 
     let frame = null;
     window.addEventListener('resize', () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(draw); });

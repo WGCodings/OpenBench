@@ -33,7 +33,6 @@ urlpatterns = [
     django.urls.re_path(r'^index(?:/(?P<page>\d+))?/$', OpenBench.views.index),
     django.urls.re_path(r'^user/(?P<username>[^/]+)(?:/(?P<page>\d+))?/$', OpenBench.views.user),
     django.urls.re_path(r'^greens(?:/(?P<page>\d+))?/$', OpenBench.views.greens),
-    django.urls.path(r'elo-progression/', OpenBench.views.elo_progression),
     django.urls.path(r'elo/', OpenBench.views.elo_progress),
 
     django.urls.path(r'search/', OpenBench.views.search),
