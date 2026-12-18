@@ -19,6 +19,7 @@
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
 import csv, io, os, json, secrets
+import math
 
 import django.http
 import django.shortcuts
@@ -44,6 +45,8 @@ from OpenSite.settings import MEDIA_ROOT
 
 from django.db import transaction
 from django.db.models import F, Q
+
+import OpenBench.stats
 from django.http import HttpResponse, JsonResponse, FileResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.core.files.storage import FileSystemStorage
@@ -263,6 +266,181 @@ def profile_config(request):
 #                               TEST LIST VIEWS                               #
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
+def build_progression_overview(request):
+
+    time_control = (request.GET.get('time_control') or '').strip()
+
+    qs = Test.objects.filter(
+        test_mode='SPRT',
+        passed=True,
+        finished=True,
+        deleted=False,
+    ).order_by('creation', 'id')
+
+    if time_control:
+        qs = qs.filter(dev_time_control=time_control)
+
+    items = []
+    baseline_elo = None
+    baseline_nelo = None
+
+    for test in qs:
+        lower, elo, upper = OpenBench.stats.Elo(test.results())
+        norm_lower, nelo, norm_upper = OpenBench.stats.Elo((test.losses, test.wins))
+
+        if baseline_elo is None:
+            baseline_elo = elo
+            baseline_nelo = nelo
+
+        label = (test.dev.name or test.dev_engine or 'Test %d' % test.id).strip()
+        short_name = label[:24] + ('…' if len(label) > 24 else '')
+
+        items.append({
+            'id': test.id,
+            'name': label,
+            'short_name': short_name,
+            'time_control': test.dev_time_control,
+            'elo_value': elo,
+            'nelo_value': nelo,
+            'elo_cumulative': elo - baseline_elo,
+            'nelo_cumulative': nelo - baseline_nelo,
+            'elo_lower': lower - baseline_elo,
+            'elo_upper': upper - baseline_elo,
+            'nelo_lower': norm_lower - baseline_nelo,
+            'nelo_upper': norm_upper - baseline_nelo,
+            'created': test.creation,
+        })
+
+    if not items:
+        return {
+            'enabled': False,
+            'items': [],
+            'time_controls': [],
+            'selected_time_control': time_control,
+            'y_ticks': [],
+            'grid_lines': [],
+            'domain_min': 0.0,
+            'domain_max': 1.0,
+        }
+
+    width = 900
+    height = 430
+    padding = 72
+    chart_width = width - 2 * padding
+    chart_height = height - 2 * padding
+
+    domain_values = []
+    for item in items:
+        domain_values.extend([
+            item['elo_cumulative'],
+            item['nelo_cumulative'],
+            item['elo_lower'],
+            item['elo_upper'],
+            item['nelo_lower'],
+            item['nelo_upper'],
+        ])
+
+    domain_min = min(domain_values + [0.0])
+    domain_max = max(domain_values + [0.0])
+    span = max(abs(domain_max - domain_min), abs(domain_max), abs(domain_min), 1.0)
+    domain_min -= span * 0.15
+    domain_max += span * 0.15
+
+    if domain_min == domain_max:
+        domain_min -= 1.0
+        domain_max += 1.0
+
+    def build_series(field, lower_field, upper_field, domain_min, domain_max):
+        points = []
+        y_tick_step = 5
+        tick_limit = max(0, int(math.ceil(domain_max / y_tick_step)) * y_tick_step)
+        tick_values = list(range(0, tick_limit + 1, y_tick_step))
+        if tick_values and tick_values[0] > 0:
+            tick_values = [0] + tick_values
+        tick_values = sorted(set(tick_values))
+        grid_lines = [{
+            'y': height - padding - ((tick_value - domain_min) / (domain_max - domain_min)) * chart_height,
+            'label': f'{tick_value:.0f}',
+        } for tick_value in tick_values]
+
+        for index, item in enumerate(items):
+            x = padding + (index / max(1, len(items) - 1)) * chart_width
+            y = height - padding - ((item[field] - domain_min) / (domain_max - domain_min)) * chart_height
+            lower_y = height - padding - ((item[lower_field] - domain_min) / (domain_max - domain_min)) * chart_height
+            upper_y = height - padding - ((item[upper_field] - domain_min) / (domain_max - domain_min)) * chart_height
+            points.append({
+                'x': x,
+                'y': y,
+                'lower_y': lower_y,
+                'upper_y': upper_y,
+                'label': item['short_name'],
+                'name': item['name'],
+                'value': item[field],
+            })
+
+        return {
+            'points': points,
+            'domain_min': domain_min,
+            'domain_max': domain_max,
+            'tick_values': tick_values,
+            'tick_labels': [f'{value:.0f}' for value in tick_values],
+            'grid_lines': grid_lines,
+            'y_tick_step': y_tick_step,
+        }
+
+    elo_series = build_series('elo_cumulative', 'elo_lower', 'elo_upper', domain_min, domain_max)
+    nelo_series = build_series('nelo_cumulative', 'nelo_lower', 'nelo_upper', domain_min, domain_max)
+    global_series = [
+        {
+            'x': point['x'],
+            'y': point['y'],
+            'label': point['label'],
+            'name': point['name'],
+            'value': point['value'],
+        }
+        for point in elo_series['points']
+    ]
+
+    time_controls = sorted({
+        value for value in Test.objects.filter(
+            test_mode='SPRT',
+            passed=True,
+            finished=True,
+            deleted=False,
+        ).exclude(dev_time_control='').values_list('dev_time_control', flat=True)
+    })
+
+    return {
+        'enabled': True,
+        'items': items,
+        'time_controls': time_controls,
+        'selected_time_control': time_control,
+        'elo_series': elo_series['points'],
+        'nelo_series': nelo_series['points'],
+        'global_series': global_series,
+        'elo_domain_min': elo_series['domain_min'],
+        'elo_domain_max': elo_series['domain_max'],
+        'nelo_domain_min': nelo_series['domain_min'],
+        'nelo_domain_max': nelo_series['domain_max'],
+        'y_ticks': list(zip(elo_series['tick_values'], elo_series['tick_labels'])),
+        'grid_lines': elo_series['grid_lines'],
+        'y_tick_step': elo_series['y_tick_step'],
+        'chart_width': width,
+        'chart_height': height,
+        'chart_padding': padding,
+        'chart_left': padding,
+        'chart_right': width - padding,
+        'chart_top': padding,
+        'chart_bottom': height - padding,
+    }
+
+
+def elo_progression(request):
+
+    progression = build_progression_overview(request)
+    return render(request, 'elo_progression.html', { 'progression' : progression })
+
+
 def index(request, page=1):
 
     pending   = OpenBench.utils.get_pending_tests()
@@ -271,12 +449,15 @@ def index(request, page=1):
 
     start, end, paging = OpenBench.utils.getPaging(completed, int(page), 'index')
 
+    progression = build_progression_overview(request)
+
     data = {
         'pending'   : pending,
         'active'    : OpenBench.utils.group_active_tests_by_priority(active),
         'completed' : completed[start:end],
         'paging'    : paging,
         'status'    : OpenBench.utils.getMachineStatus(),
+        'progression' : progression,
     }
 
     return render(request, 'index.html', data)
@@ -304,7 +485,9 @@ def greens(request, page=1):
     completed = OpenBench.utils.get_completed_tests().filter(passed=True)
     start, end, paging = OpenBench.utils.getPaging(completed, int(page), 'greens')
 
-    data = { 'completed' : completed[start:end], 'paging' : paging }
+    progression = build_progression_overview(request)
+
+    data = { 'completed' : completed[start:end], 'paging' : paging, 'progression' : progression }
     return render(request, 'index.html', data)
 
 def search(request):

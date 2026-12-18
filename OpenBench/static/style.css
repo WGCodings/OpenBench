@@ -311,6 +311,173 @@ body, html, main{
     padding: 0.50rem 0.75rem;
 }
 
+#content .tab-row {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+#content .tab-button {
+    background-color: var(--color3);
+    color: var(--color-font1);
+    border: 1px solid #444;
+    border-radius: 4px;
+    padding: 0.35rem 0.75rem;
+    cursor: pointer;
+    font-family: "Courier Prime", serif;
+}
+
+#content .tab-button.active {
+    background-color: #1C2D40;
+    border-color: #2e3f57;
+}
+
+#content .tab-panel {
+    display: block;
+}
+
+#content .progression-controls {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 0.75rem;
+}
+
+#content .progression-controls select {
+    background-color: var(--color2);
+    color: var(--color-font1);
+    border: 1px solid #444;
+    padding: 0.25rem 0.5rem;
+    font-family: "Courier Prime", serif;
+}
+
+#content .progression-chart-card {
+    background: linear-gradient(135deg, #242424 0%, #1c1c1c 100%);
+    border: 1px solid #3f3f3f;
+    border-radius: 10px;
+    padding: 1rem 1rem 0.75rem;
+    margin-bottom: 0.75rem;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+}
+
+#content .progression-chart {
+    display: block;
+    width: 100%;
+    background: radial-gradient(circle at top, #232323 0%, #151515 100%);
+    border-radius: 8px;
+    border: 1px solid #2e2e2e;
+}
+
+#content .axis-line {
+    stroke: #6c6c6c;
+    stroke-width: 1;
+}
+
+#content .grid-line {
+    stroke: rgba(255,255,255,0.08);
+    stroke-width: 1;
+    stroke-dasharray: 4 4;
+}
+
+#content .progression-line {
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+}
+
+#content .progression-marker {
+    stroke: #121212;
+    stroke-width: 1.5;
+}
+
+#content .legend-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: 0.6rem;
+    color: var(--color-font2);
+}
+
+#content .legend-swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-right: 0.3rem;
+    border-radius: 2px;
+}
+
+#content .legend-swatch.elo {
+    background-color: #2d8a3f;
+}
+
+#content .legend-swatch.nelo {
+    background-color: #3e6cff;
+}
+
+#content .legend-swatch.global {
+    background-color: #f4c542;
+}
+
+#content .point-label {
+    fill: #d9e6f2;
+    font-size: 10px;
+    font-family: "Courier Prime", serif;
+}
+
+#content .x-axis-label {
+    font-size: 9px;
+}
+
+#content .axis-title {
+    fill: #cfdbe7;
+    font-size: 11px;
+    font-family: "Courier Prime", serif;
+    letter-spacing: 0.02em;
+}
+
+#content .bar-chart {
+    display: flex;
+    gap: 0.35rem;
+    align-items: flex-end;
+    min-height: 220px;
+    overflow-x: auto;
+}
+
+#content .bar-column {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 54px;
+}
+
+#content .bar {
+    width: 12px;
+    border-radius: 2px 2px 0 0;
+    margin-top: auto;
+}
+
+#content .elo-bar {
+    background-color: #2d8a3f;
+}
+
+#content .nelo-bar {
+    background-color: #3e6cff;
+    opacity: 0.8;
+}
+
+#content .bar-label {
+    margin-top: 0.35rem;
+    color: var(--color-font2);
+    font-size: 0.75rem;
+    white-space: nowrap;
+    transform: rotate(-25deg);
+    transform-origin: top left;
+}
+
+#content .progression-table {
+    width: 100%;
+}
+
 /* Test Views */
 
 #content .test-list {

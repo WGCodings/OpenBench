@@ -31,10 +31,132 @@ import json
 from django.db.models import BooleanField, ExpressionWrapper, F, Q
 from django.utils import timezone
 
-import OpenBench.views
+import OpenBench.stats
 from OpenBench.models import *
 
+
+def build_progression_data(workload, request):
+
+    time_control = (request.GET.get('time_control') or '').strip()
+
+    qs = Test.objects.filter(
+        dev=workload.dev,
+        base=workload.base,
+        book_name=workload.book_name,
+        book_index=workload.book_index,
+        test_mode='SPRT',
+        passed=True,
+        finished=True,
+        deleted=False,
+    ).order_by('creation', 'id')
+
+    if time_control:
+        qs = qs.filter(dev_time_control=time_control)
+
+    items = []
+    baseline_elo = None
+    baseline_nelo = None
+    previous_elo = None
+    previous_nelo = None
+
+    for test in qs:
+        lower, elo, upper = OpenBench.stats.Elo(test.results())
+        norm_lower, nelo, norm_upper = OpenBench.stats.Elo((test.losses, test.wins))
+
+        if baseline_elo is None:
+            baseline_elo = elo
+            baseline_nelo = nelo
+
+        elo_gain = elo - baseline_elo
+        nelo_gain = nelo - baseline_nelo
+        elo_delta = elo - previous_elo if previous_elo is not None else 0.0
+        nelo_delta = nelo - previous_nelo if previous_nelo is not None else 0.0
+
+        label = (test.dev.name or test.dev_engine or 'Test %d' % test.id).strip()
+        short_name = label[:18] + ('…' if len(label) > 18 else '')
+
+        items.append({
+            'id': test.id,
+            'name': label,
+            'short_name': short_name,
+            'time_control': test.dev_time_control,
+            'elo': elo,
+            'nelo': nelo,
+            'elo_gain': elo_gain,
+            'nelo_gain': nelo_gain,
+            'elo_delta': elo_delta,
+            'nelo_delta': nelo_delta,
+        })
+
+        previous_elo = elo
+        previous_nelo = nelo
+
+    if not items:
+        return {
+            'progression': {
+                'enabled': False,
+                'items': [],
+                'time_controls': [],
+                'selected_time_control': time_control,
+            }
+        }
+
+    max_abs_gain = max(max(abs(item['elo_delta']) for item in items), 1.0)
+    for item in items:
+        item['bar_height'] = max(6, int(120 * abs(item['elo_delta']) / max_abs_gain))
+
+    width = 720
+    height = 260
+    padding = 32
+
+    def build_series(field):
+        values = [item[field] for item in items]
+        max_abs = max(abs(min(values)), abs(max(values)), 1.0)
+        points = []
+        for index, item in enumerate(items):
+            x = padding + (index / max(1, len(items) - 1)) * (width - 2 * padding)
+            y = height - padding - ((item[field] / max_abs) + 1.0) * ((height - 2 * padding) / 2.0)
+            points.append((x, y))
+        return points
+
+    elo_points = build_series('elo_gain')
+    nelo_points = build_series('nelo_gain')
+
+    def stringify(points):
+        return ' '.join(['%0.2f,%0.2f' % point for point in points])
+
+    time_controls = sorted({
+        value for value in Test.objects.filter(
+            dev=workload.dev,
+            base=workload.base,
+            book_name=workload.book_name,
+            book_index=workload.book_index,
+            test_mode='SPRT',
+            passed=True,
+            finished=True,
+            deleted=False,
+        ).exclude(dev_time_control='').values_list('dev_time_control', flat=True)
+    })
+
+    return {
+        'progression': {
+            'enabled': True,
+            'items': items,
+            'time_controls': time_controls,
+            'selected_time_control': time_control,
+            'elo_points': elo_points,
+            'nelo_points': nelo_points,
+            'elo_polyline': stringify(elo_points),
+            'nelo_polyline': stringify(nelo_points),
+            'chart_width': width,
+            'chart_height': height,
+        }
+    }
+
+
 def view_workload(request, workload, workload_type):
+
+    import OpenBench.views
 
     assert workload_type in [ 'TEST', 'TUNE', 'DATAGEN' ]
 
@@ -45,6 +167,7 @@ def view_workload(request, workload, workload_type):
         'results'           : json.dumps(results),
         'results_truncated' : truncated
     }
+    data.update(build_progression_data(workload, request))
 
     if workload_type == 'TEST':
         data['type']= workload_type

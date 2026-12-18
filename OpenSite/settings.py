@@ -22,7 +22,7 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SECRET_KEY = os.environ.get('OB_SECRET_KEY', '@!zw2l8til1(0eb_nk+1w!(n78gqm&u)s)_v7#k6iseia@g9q0')
 DEBUG = os.environ.get('OB_DEBUG', '1') == '1'
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '192.168.0.162']
 
 # Production deployment behind a reverse proxy (Caddy on the Pi).
 # Set OB_PUBLIC_URL, e.g. https://openbench.wgcodings.com, to enable.
@@ -98,6 +98,20 @@ WSGI_APPLICATION = 'OpenSite.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/2.0/ref/settings/#databases
 
+<<<<<<< HEAD
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.mysql',
+        'NAME': 'openbench',
+        'USER': 'root',
+        'PASSWORD': 'hjfhdfgh168sh6q43K46M2',
+        'HOST': 'localhost',  # Change to your MySQL server's host, if you modified it
+        'PORT': '3306',  # Change to your MySQL server's port, if you modified it
+    },
+    'old': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': os.path.join(BASE_DIR, 'db.sqlite3'),
+=======
 # SQLite by default (local development). Set OB_DB_ENGINE=mysql to use a
 # MySQL / MariaDB server instead, as recommended for larger instances with
 # many workers -- the Pi's docker-compose.yml does this with a MariaDB
@@ -126,6 +140,7 @@ else:
             'ENGINE': 'django.db.backends.sqlite3',
             'NAME': os.environ.get('OB_DB_PATH', os.path.join(BASE_DIR, 'db.sqlite3')),
         }
+>>>>>>> b7302a9ab4eba790db774422f2042ad167acbfaa
     }
 
 
